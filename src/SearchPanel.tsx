@@ -1,16 +1,14 @@
 import { useState } from "react";
-import type { ImageResult, RateLimit, SearchResponse } from "./types";
+import type { ImageResult, SearchResponse } from "./types";
 
 type Props = {
   // Adds a pin for a result (each click adds another)
   onPin: (image: ImageResult) => void;
-  // Passes on Unsplash's and Pixabay's request limits after each search
-  onLimits: (limits: RateLimit[]) => void;
 };
 
 // Search box, Search and Random along the top, results underneath. Clicking a
 // result pins it.
-function SearchPanel({ onPin, onLimits }: Props) {
+function SearchPanel({ onPin }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ImageResult[]>([]);
   // "Searching...", an error, or empty when there's nothing to say
@@ -29,7 +27,6 @@ function SearchPanel({ onPin, onLimits }: Props) {
       if (!res.ok) throw new Error(`the server returned ${res.status}`);
       const data: SearchResponse = await res.json();
       setResults(data.results);
-      onLimits(data.limits ?? []);
       setStatus(
         data.errors.join(" · ") ||
           (data.results.length ? "" : "No images found."),

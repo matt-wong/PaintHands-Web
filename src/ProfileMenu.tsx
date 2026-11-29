@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import type { RateLimit } from "./types";
 
 export type Project = {
   id: string;
@@ -10,19 +9,15 @@ type Props = {
   // Shown as the button's initial and at the top of the menu
   userName: string;
   projects: Project[];
-  // Left out of the menu when empty (no search has reported any yet)
-  limits: RateLimit[];
   onOpenProject: (project: Project) => void;
   onSignOut: () => void;
 };
 
 // A round button with the person's initial. Clicking it opens a menu with
-// their projects, how many image-search requests are used, and a sign-out
-// button.
+// their projects and a sign-out button.
 function ProfileMenu({
   userName,
   projects,
-  limits,
   onOpenProject,
   onSignOut,
 }: Props) {
@@ -113,39 +108,6 @@ function ProfileMenu({
               </div>
             )}
           </div>
-
-          {limits.length > 0 && (
-            <div className="profile-limits">
-              {limits.map((l) => {
-                const used = Math.max(0, l.limit - l.remaining);
-                // How full the bar is, from 0 to 100
-                const percent =
-                  l.limit > 0 ? Math.min(100, (used / l.limit) * 100) : 0;
-                return (
-                  <div key={l.source} className="profile-limit">
-                    <div>
-                      {l.source}: {used.toLocaleString()} of{" "}
-                      {l.limit.toLocaleString()} requests used this {l.per}
-                    </div>
-                    <div
-                      className="profile-meter"
-                      role="progressbar"
-                      aria-label={`${l.source} requests used`}
-                      aria-valuemin={0}
-                      aria-valuemax={l.limit}
-                      aria-valuenow={used}
-                    >
-                      <div
-                        // Turns orange once four fifths are used
-                        className={`profile-meter-fill${percent >= 80 ? " low" : ""}`}
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
 
           <button
             className="profile-item profile-signout"

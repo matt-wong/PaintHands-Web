@@ -1,4 +1,4 @@
-import type { ImageResult, RateLimit, SearchResponse } from "../src/types";
+import type { ImageResult, SearchResponse } from "../src/types";
 
 // The API keys. They live only on the server, never in the page: locally in
 // .env, online as Cloudflare secrets.
@@ -16,33 +16,10 @@ function apiKey(env: Env, name: keyof Env): string {
   return key;
 }
 
-// Both sites put the key's limit in headers on every reply. Returns nothing if
-// they're missing or aren't numbers.
-function readLimit(
-  res: Response,
-  source: string,
-  per: RateLimit["per"],
-): RateLimit | undefined {
-  const limitHeader = res.headers.get("X-RateLimit-Limit");
-  const remainingHeader = res.headers.get("X-RateLimit-Remaining");
-  // Checked first because Number(null) would be 0, not "missing"
-  if (limitHeader === null || remainingHeader === null) return;
-  const limit = Number(limitHeader);
-  const remaining = Number(remainingHeader);
-  if (!Number.isFinite(limit) || !Number.isFinite(remaining)) return;
-  return { source, limit, remaining, per };
-}
-
-// Each search adds the limit it was told about to this list, if any
-type Limits = RateLimit[];
-
 async function fetchJson(
   endpoint: string,
   params: Record<string, string>,
-  headers: Record<string, string>,
-  limits: Limits,
-  source: string,
-  per: RateLimit["per"],
+  headers: Record<string, string> = {},
 ): Promise<Json> {
   const url = `${endpoint}?${new URLSearchParams(params)}`;
   // Pixabay turns away requests that don't say what program is asking
@@ -50,20 +27,12 @@ async function fetchJson(
   const res = await fetch(url, {
     headers: { "User-Agent": "PaintHands", ...headers },
   });
-  // Read before checking for failure: a "too many requests" reply still says
-  // how many are left (none)
-  const limit = readLimit(res, source, per);
-  if (limit) limits.push(limit);
   if (!res.ok) throw new Error(`returned ${res.status} ${res.statusText}`);
   return res.json();
 }
 
 // With no search term, asks for random photos instead
-async function unsplash(
-  env: Env,
-  limits: Limits,
-  query?: string,
-): Promise<ImageResult[]> {
+async function unsplash(env: Env, query?: string): Promise<ImageResult[]> {
   const headers = {
     Authorization: `Client-ID ${apiKey(env, "UNSPLASH_ACCESS_KEY")}`,
   };
@@ -74,9 +43,6 @@ async function unsplash(
           "https://api.unsplash.com/search/photos",
           { query, per_page: "10" },
           headers,
-          limits,
-          "Unsplash",
-          "hour",
         )
       ).results
     : // Random sends back just the list of photos
@@ -84,9 +50,6 @@ async function unsplash(
         "https://api.unsplash.com/photos/random",
         { count: "10" },
         headers,
-        limits,
-        "Unsplash",
-        "hour",
       );
   return (photos ?? []).map((photo) => ({
     id: `unsplash-${photo.id}`,
@@ -101,11 +64,7 @@ async function unsplash(
 
 // Pixabay has no random option. With no search term it lists its most popular
 // images, up to 500 (50 pages of 10), so random picks one of those pages.
-async function pixabay(
-  env: Env,
-  limits: Limits,
-  query?: string,
-): Promise<ImageResult[]> {
+async function pixabay(env: Env, query?: string): Promise<ImageResult[]> {
   const params: Record<string, string> = {
     // Pixabay takes its key as a URL parameter rather than a header
     key: apiKey(env, "PIXABAY_API_KEY"),
@@ -115,14 +74,7 @@ async function pixabay(
   if (query) params.q = query;
   else params.page = String(Math.floor(Math.random() * 50) + 1);
 
-  const data = await fetchJson(
-    "https://pixabay.com/api/",
-    params,
-    {},
-    limits,
-    "Pixabay",
-    "minute",
-  );
+  const data = await fetchJson("https://pixabay.com/api/", params);
   return (data.hits ?? []).map((photo: Json) => ({
     id: `pixabay-${photo.id}`,
     title: photo.tags ?? "",
@@ -143,10 +95,9 @@ export async function searchImages(
     { name: "Unsplash", search: unsplash },
     { name: "Pixabay", search: pixabay },
   ];
-  const limits: Limits = [];
   // Ask both sites at the same time; one failing doesn't stop the other
   const outcomes = await Promise.allSettled(
-    sources.map(({ search }) => search(env, limits, query)),
+    sources.map(({ search }) => search(env, query)),
   );
 
   const lists: ImageResult[][] = [];
@@ -166,5 +117,5 @@ export async function searchImages(
     for (const list of lists) if (list[i]) results.push(list[i]);
   }
 
-  return { results, errors, limits };
+  return { results, errors };
 }

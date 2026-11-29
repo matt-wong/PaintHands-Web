@@ -213,39 +213,6 @@ html {
   opacity: 0.7;
 }
 
-/* The request limits, one block per site */
-.profile-limits {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 8px 10px;
-  font-size: 0.875em;
-  line-height: 1.35;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  margin: 4px 0;
-}
-
-/* Each site's bar: a dim track with a teal fill */
-.profile-meter {
-  height: 6px;
-  margin-top: 6px;
-  border-radius: 3px;
-  background-color: rgba(255, 255, 255, 0.15);
-  overflow: hidden;
-}
-
-.profile-meter-fill {
-  height: 100%;
-  border-radius: 3px;
-  background-color: #3fb8a0;
-}
-
-/* Nearly used up */
-.profile-meter-fill.low {
-  background-color: #e8964a;
-}
-
 .hint {
   opacity: 0.8;
 }
