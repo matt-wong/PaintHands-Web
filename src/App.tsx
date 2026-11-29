@@ -9,6 +9,7 @@ import {
   savePastedImage,
 } from "./imageStore";
 import PinnedImages from "./PinnedImages";
+import ProfileMenu, { type Project } from "./ProfileMenu";
 import SearchPanel from "./SearchPanel";
 import SplitView from "./SplitView";
 import { loadPins, newPinId, savePins } from "./pinStore";
@@ -17,7 +18,17 @@ import {
   type Adjustments,
   type ImageResult,
   type PinnedImage,
+  type RateLimit,
 } from "./types";
+
+// Sample values for the profile menu, until there's a login and saved
+// projects to show instead
+const SAMPLE_USER = "Matthew";
+const SAMPLE_PROJECTS: Project[] = [
+  { id: "1", name: "Portrait study" },
+  { id: "2", name: "Hands" },
+  { id: "3", name: "Landscape" },
+];
 
 // The whole page: the title, then pinned images above and search below, with a
 // bar between them that can be dragged to resize
@@ -31,6 +42,20 @@ function App() {
   // The pin whose settings are open in the popup, if any
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = pins.find((p) => p.id === selectedId);
+
+  // Unsplash's and Pixabay's request limits, from the latest search that
+  // reported each one. Kept only while the page is open, so before the first
+  // search (or after a reload) the menu shows none.
+  const [limits, setLimits] = useState<Record<string, RateLimit>>({});
+
+  function updateLimits(reported: RateLimit[]) {
+    if (reported.length === 0) return;
+    setLimits((current) => {
+      const next = { ...current };
+      for (const limit of reported) next[limit.source] = limit;
+      return next;
+    });
+  }
 
   // Adds a new pin for a search result. Pinning the same image again adds
   // another copy, so each can have different settings. A Pixabay image is
@@ -91,7 +116,17 @@ function App() {
 
   return (
     <main className="container">
-      <h1>PaintHands</h1>
+      <header className="topbar">
+        <h1>PaintHands</h1>
+        <ProfileMenu
+          userName={SAMPLE_USER}
+          projects={SAMPLE_PROJECTS}
+          limits={Object.values(limits)}
+          // Nothing to open or sign out of yet
+          onOpenProject={(project) => console.log("Open project", project.name)}
+          onSignOut={() => console.log("Sign out")}
+        />
+      </header>
       <SplitView
         top={
           <PinnedImages
@@ -101,7 +136,7 @@ function App() {
             onUnpin={unpin}
           />
         }
-        bottom={<SearchPanel onPin={pin} />}
+        bottom={<SearchPanel onPin={pin} onLimits={updateLimits} />}
       />
       {selected && (
         <>

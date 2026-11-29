@@ -114,7 +114,7 @@ html {
   }
 }
 
-/* The whole window: the title, then the split area below it */
+/* The whole window: the top bar, then the split area below it */
 .container {
   height: 100vh;
   display: flex;
@@ -122,10 +122,128 @@ html {
   text-align: center;
 }
 
-.container > h1 {
+/* The bar across the top of the window, holding the title on the left */
+.topbar {
   flex: none;
+  display: flex;
+  align-items: center;
+  padding: 3vh 16px 8px;
+}
+
+.topbar h1 {
   margin: 0;
-  padding: 3vh 0 8px;
+  text-align: left;
+}
+
+/* The profile button, pushed to the right end of the top bar */
+.profile {
+  position: relative;
+  margin-left: auto;
+}
+
+.profile-button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  font-weight: 600;
+}
+
+/* The menu that drops down below the button, lined up with its right edge */
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 8px;
+  background-color: rgba(20, 35, 42, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  text-align: left;
+}
+
+.profile-name {
+  padding: 6px 10px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 4px;
+}
+
+/* Each line in the menu: full width, no button look until hovered */
+.profile-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+}
+
+.profile-item:hover,
+.profile-item:focus-visible {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.profile-item:active {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* The Projects list opens to the left of the menu, level with its row, since
+   the menu is already at the right edge of the window */
+.profile-submenu {
+  position: relative;
+}
+
+.profile-projects {
+  top: -6px;
+  right: calc(100% + 6px);
+  width: 200px;
+}
+
+.profile-empty {
+  padding: 6px 10px;
+  opacity: 0.7;
+}
+
+/* The request limits, one block per site */
+.profile-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 0.875em;
+  line-height: 1.35;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 4px 0;
+}
+
+/* Each site's bar: a dim track with a teal fill */
+.profile-meter {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.profile-meter-fill {
+  height: 100%;
+  border-radius: 3px;
+  background-color: #3fb8a0;
+}
+
+/* Nearly used up */
+.profile-meter-fill.low {
+  background-color: #e8964a;
 }
 
 .hint {

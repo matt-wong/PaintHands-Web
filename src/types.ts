@@ -17,11 +17,23 @@ export type ImageResult = {
   saved?: boolean;
 };
 
+// How many requests the API key has left, as Unsplash or Pixabay reported it
+// in its reply to a search. Each site resets its count on its own schedule.
+export type RateLimit = {
+  source: string;
+  limit: number;
+  remaining: number;
+  // How often the count starts over
+  per: "hour" | "minute";
+};
+
 // What /api/search sends back. A site that fails adds a message to `errors`
-// while the other site's images still come through.
+// while the other site's images still come through. `limits` has one entry for
+// each site that reported its limit (most replies do, even failed ones).
 export type SearchResponse = {
   results: ImageResult[];
   errors: string[];
+  limits: RateLimit[];
 };
 
 // How a pinned image is shown. These are settings applied on top of the
