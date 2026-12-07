@@ -1,6 +1,14 @@
+import { useRef, useState } from "react";
 import AdjustedImage from "./AdjustedImage";
+import CardFan from "./CardFan";
 import { frameColour } from "./frameColour";
 import type { PinnedImage } from "./types";
+
+// After the hand of cards closes, how long the wheel must be still, in
+// milliseconds, before scrolling over the pins can open it again. Without this
+// the rest of a big scroll (a trackpad keeps sending it for a moment after
+// the fingers lift) reopens it straight away.
+const WHEEL_QUIET = 300;
 
 type Props = {
   pins: PinnedImage[];
@@ -13,6 +21,14 @@ type Props = {
 // The top of the page, showing the pinned images. Clicking one opens its
 // settings.
 function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
+  // While the pins are shown as a hand of cards in a popup: which pin was in
+  // front when it opened. Null when it's closed.
+  const [fanStart, setFanStart] = useState<number | null>(null);
+  // Set when the hand of cards closes, until the wheel has been still for
+  // WHEEL_QUIET; and when the wheel was last moved over the pins
+  const wheelBlocked = useRef(false);
+  const lastWheel = useRef(0);
+
   if (pins.length === 0) {
     return (
       <section className="pinned">
@@ -25,10 +41,54 @@ function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
 
   return (
     <section className="pinned">
-      <div className="pinned-row">
+      {fanStart !== null && (
+        <CardFan
+          pins={pins}
+          start={fanStart}
+          // Scrolls the row to the chosen pin, without opening its settings
+          onPick={(id) => {
+            // Scrolls the row so the real pinned image is in the middle
+            document
+              .querySelector(`.pinned-row figure[data-pin-id="${CSS.escape(id)}"]`)
+              ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          }}
+          onClose={() => {
+            setFanStart(null);
+            wheelBlocked.current = true;
+            lastWheel.current = Date.now();
+          }}
+        />
+      )}
+      <div
+        className="pinned-row"
+        // Scrolling up or down over the pins also opens the hand of cards, with the
+        // pin under the mouse in front (or the middle one, between pins).
+        // Sideways scrolling still scrolls the row.
+        onWheel={(e) => {
+          if (fanStart !== null) return;
+          const now = Date.now();
+          const quiet = now - lastWheel.current >= WHEEL_QUIET;
+          lastWheel.current = now;
+          if (wheelBlocked.current) {
+            if (!quiet) return;
+            wheelBlocked.current = false;
+          }
+          if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+          const figure = (e.target as HTMLElement).closest("figure");
+          const index = figure
+            ? Array.from(e.currentTarget.children).indexOf(figure)
+            : -1;
+          setFanStart(index >= 0 ? index : Math.floor((pins.length - 1) / 2));
+        }}
+      >
         {/* Keyed by the pin's own id, since the same image can be pinned twice */}
         {pins.map(({ id, image: img, adjust }) => (
-          <figure key={id} className={id === selectedId ? "selected" : undefined}>
+          <figure
+            key={id}
+            // So the hand of cards can find this pin to scroll to it
+            data-pin-id={id}
+            className={id === selectedId ? "selected" : undefined}
+          >
             <button
               type="button"
               className="unpin"

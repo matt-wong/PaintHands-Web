@@ -450,6 +450,115 @@ button:active {
   background: transparent;
 }
 
+/* The hand of cards popup (CardFan.tsx): a dark cover over the whole window,
+   above everything else, with the cards in the middle. It fades in when it
+   opens and out when it closes. */
+.card-fan {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background-color: rgba(0, 0, 0, 0.65);
+  animation: card-fan-in 0.2s ease;
+}
+
+.card-fan.closing {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+@keyframes card-fan-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The cards are 60% of the window's height. --fan-step is how far apart
+   they are; CardFan.tsx moves each card by that much per step. */
+.card-fan-hand {
+  --card-height: 60vh;
+  --fan-step: calc(var(--card-height) * 0.22);
+  position: relative;
+  width: 100%;
+  height: var(--card-height);
+}
+
+/* Each card starts in the middle; CardFan.tsx moves, tilts and shrinks it
+   into its place in the hand, pivoting from the bottom. Every card is the
+   same size, shaped like a playing card (5 wide by 7 tall), so the hand
+   fans out evenly. */
+.card-fan-card {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 0.2rem solid;
+  background-color: #000;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  transform-origin: bottom center;
+  transition: transform 0.3s ease;
+  cursor: pointer;
+}
+
+/* The photo fills the card, cropped at the sides or top and bottom to fit
+   its shape (the real pinned image isn't cropped) */
+.card-fan-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Shown instead of a photo that can't be loaded (AdjustedImage.tsx) */
+.card-fan-card .image-failed {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.card-fan-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* The front card's credit, under the hand */
+.card-fan-caption {
+  font-size: 0.85em;
+}
+
+.card-fan-caption a {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-fan,
+  .card-fan.closing,
+  .card-fan-card {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* One line under the image, cut short with "..." if it's wider than the image */
 .pinned-row footer {
   height: 14px;
