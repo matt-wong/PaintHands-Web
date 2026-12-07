@@ -342,7 +342,7 @@ button:active {
 .pinned-row .frame {
   height: calc(100% - 14px);
   border-radius: 0px;
-  border: 6px solid;
+  border: 0.15rem solid;
   /* The frame fits inside the image's space instead of making it bigger */
   box-sizing: border-box;
   cursor: pointer;
@@ -380,7 +380,7 @@ button:active {
 
 /* The pin whose settings are open in the popup gets a wider frame */
 .pinned-row figure.selected .frame {
-  border-width: 12px;
+  border-width: 0.25rem;
 }
 
 /* The line joining the popup to the pin it's editing (ConnectorLine.tsx).
@@ -408,8 +408,7 @@ button:active {
   flex-direction: column;
   gap: 10px;
   padding: 0 14px 14px;
-  border-radius: 8px;
-  background-color: rgba(20, 35, 42, 0.92);
+  background-color: rgb(32, 153, 209);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   text-align: left;
 }
