@@ -299,23 +299,6 @@ button:active {
   flex-direction: column;
 }
 
-/* The button that opens the hand of cards (CardFan.tsx), centred under the
-   pinned images. It narrows to fit if the window is less than 400px wide. */
-.fan-open {
-  flex: none;
-  align-self: center;
-  width: 400px;
-  max-width: 100%;
-  margin-top: 4px;
-  padding: 4px;
-}
-
-/* The icon sits in the middle of the button */
-.fan-open svg {
-  display: block;
-  margin: 0 auto;
-}
-
 /* The pinned images sit in one row that fills the pane's height and scrolls
    sideways. Dragging the bar makes them bigger or smaller. */
 .pinned-row {

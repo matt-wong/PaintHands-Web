@@ -124,31 +124,6 @@ function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
           </figure>
         ))}
       </div>
-      {/* Shows the pins as a hand of cards in a popup, under the pins */}
-      <button
-        type="button"
-        className="fan-open"
-        aria-label="Show as a hand of cards"
-        title="Show as a hand of cards"
-        // Opens with the middle pin in front
-        onClick={() => setFanStart(Math.floor((pins.length - 1) / 2))}
-      >
-        {/* Three cards fanned out from the bottom, the middle one in front */}
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="8" y="4" width="8" height="12" rx="1" transform="rotate(-25 12 20)" />
-          <rect x="8" y="4" width="8" height="12" rx="1" transform="rotate(25 12 20)" />
-          <rect x="8" y="4" width="8" height="12" rx="1" fill="currentColor" fillOpacity="0.25" />
-        </svg>
-      </button>
     </section>
   );
 }
