@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AdjustPopup from "./AdjustPopup";
 import ConnectorLine from "./ConnectorLine";
 import { frameColour } from "./frameColour";
@@ -9,64 +9,89 @@ import {
   savePastedImage,
 } from "./imageStore";
 import PinnedImages from "./PinnedImages";
-import ProfileMenu, { type Project } from "./ProfileMenu";
+import ProfileMenu from "./ProfileMenu";
 import SearchPanel from "./SearchPanel";
 import SplitView from "./SplitView";
-import { loadPins, newPinId, savePins } from "./pinStore";
 import {
-  DEFAULT_ADJUSTMENTS,
-  type Adjustments,
-  type ImageResult,
-  type PinnedImage,
+  addPin,
+  deletePin,
+  getCurrentUser,
+  listPins,
+  listProjects,
+  openProject,
+  updatePinAdjust,
+} from "./storage";
+import type {
+  Adjustments,
+  ImageResult,
+  PinnedImage,
+  Project,
+  UserRow,
 } from "./types";
-
-// Sample values for the profile menu, until there's a login and saved
-// projects to show instead
-const SAMPLE_USER = "Matthew";
-const SAMPLE_PROJECTS: Project[] = [
-  { id: "1", name: "Portrait study" },
-  { id: "2", name: "Hands" },
-  { id: "3", name: "Landscape" },
-];
 
 // The whole page: the title, then pinned images above and search below, with a
 // bar between them that can be dragged to resize
 function App() {
-  // The pinned images, starting with the ones saved last time
-  const [pins, setPins] = useState<PinnedImage[]>(loadPins);
+  // The person using the page and their projects, loaded when the page opens
+  const [user, setUser] = useState<UserRow | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  // The open project's pinned images
+  const [pins, setPins] = useState<PinnedImage[]>([]);
 
-  // Save the pins whenever they change (including every slider move)
-  useEffect(() => savePins(pins), [pins]);
+  // The open project, for code that finishes after waiting (pinning, say), to
+  // check the same project is still open
+  const projectIdRef = useRef<string | null>(null);
 
   // The pin whose settings are open in the popup, if any
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = pins.find((p) => p.id === selectedId);
+
+  // Opens a project: shows its pins and remembers it as the last one opened
+  async function showProject(id: string) {
+    projectIdRef.current = id;
+    setProjectId(id);
+    setSelectedId(null);
+    setPins([]);
+    openProject(id);
+    const loaded = await listPins(id);
+    if (projectIdRef.current === id) setPins(loaded);
+  }
+
+  // On opening the page, load the person, their projects, and the project
+  // they had open last
+  useEffect(() => {
+    (async () => {
+      const current = await getCurrentUser();
+      const theirProjects = await listProjects(current.id);
+      setUser(current);
+      setProjects(theirProjects);
+      showProject(theirProjects[0].id);
+    })();
+  }, []);
 
   // Adds a new pin for a search result. Pinning the same image again adds
   // another copy, so each can have different settings. A Pixabay image is
   // downloaded and saved first (see imageStore.ts), so it appears a moment
   // after the click.
   async function pin(result: ImageResult) {
+    if (!user || !projectId) return;
     const image = await prepareToPin(result);
-    setPins((current) => [
-      ...current,
-      { id: newPinId(), image, adjust: { ...DEFAULT_ADJUSTMENTS } },
-    ]);
+    const added = await addPin(user.id, projectId, image);
+    // Only show it if its project is still the one open
+    if (projectIdRef.current === projectId) {
+      setPins((current) => [...current, added]);
+    }
   }
 
   // Removes one pin (by the pin's own id, so other copies stay)
-  function unpin(pinId: string) {
-    const removed = pins.find((p) => p.id === pinId);
+  async function unpin(pinId: string) {
     setPins((current) => current.filter((p) => p.id !== pinId));
     if (pinId === selectedId) setSelectedId(null);
-    // A saved picture (pasted or Pixabay) is deleted too, once no other pin
-    // shows it
-    if (
-      removed &&
-      hasSavedCopy(removed.image) &&
-      !pins.some((p) => p.id !== pinId && p.image.id === removed.image.id)
-    ) {
-      deleteSavedCopy(removed.image.id);
+    // A saved picture (pasted or Pixabay) is deleted too, once no pin shows it
+    const removedImage = await deletePin(pinId);
+    if (removedImage && hasSavedCopy(removedImage)) {
+      deleteSavedCopy(removedImage.id);
     }
   }
 
@@ -90,26 +115,31 @@ function App() {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, []);
+    // Set up again when the person or project changes, so pasting pins to
+    // the project that's open
+  }, [user, projectId]);
 
   // Changes one pin's settings (from the popup's sliders)
   function updateAdjust(pinId: string, adjust: Adjustments) {
     setPins((current) =>
       current.map((p) => (p.id === pinId ? { ...p, adjust } : p)),
     );
+    updatePinAdjust(pinId, adjust);
   }
 
   return (
     <main className="container">
       <header className="topbar">
         <h1>PaintHands</h1>
-        <ProfileMenu
-          userName={SAMPLE_USER}
-          projects={SAMPLE_PROJECTS}
-          // Nothing to open or sign out of yet
-          onOpenProject={(project) => console.log("Open project", project.name)}
-          onSignOut={() => console.log("Sign out")}
-        />
+        {user && (
+          <ProfileMenu
+            userName={user.name}
+            projects={projects}
+            onOpenProject={(project) => showProject(project.id)}
+            // Nothing to sign out of yet
+            onSignOut={() => console.log("Sign out")}
+          />
+        )}
       </header>
       <SplitView
         top={

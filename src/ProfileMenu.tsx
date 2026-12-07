@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-
-export type Project = {
-  id: string;
-  name: string;
-};
+import type { Project } from "./types";
 
 type Props = {
   // Shown as the button's initial and at the top of the menu

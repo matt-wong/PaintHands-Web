@@ -46,6 +46,57 @@ export const DEFAULT_ADJUSTMENTS: Adjustments = {
 // its own id, separate from the image's.
 export type PinnedImage = {
   id: string;
+  // The saved image this pin shows (a row in the images table, storage.ts)
+  imageId: string;
   image: ImageResult;
   adjust: Adjustments;
+};
+
+// One project (a painting's reference board), as the page shows it
+export type Project = {
+  id: string;
+  name: string;
+};
+
+// How things are saved: one type per table (see storage.ts). The names match
+// the columns of the SQL database they'll move to, so they use_underscores.
+
+export type UserRow = {
+  id: string;
+  name: string;
+  created_at: string;
+};
+
+export type ProjectRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
+  last_opened_at: string;
+};
+
+export type ImageRow = {
+  id: string;
+  user_id: string;
+  source_id: string;
+  source: string;
+  title: string;
+  thumbnail_url: string;
+  url: string;
+  creator: string;
+  page_url: string;
+  // SQL has no true/false, so 1 = yes, 0 = no
+  has_saved_copy: 0 | 1;
+  created_at: string;
+};
+
+export type PinRow = {
+  id: string;
+  project_id: string;
+  image_id: string;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  hue: number;
+  created_at: string;
 };

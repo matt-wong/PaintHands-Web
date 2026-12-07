@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createStore, del, get, set } from "idb-keyval";
-import { newPinId } from "./pinStore";
+import { newId } from "./storage";
 import type { ImageResult } from "./types";
 
 // Some pinned pictures are saved in the browser's database (IndexedDB), which
@@ -37,7 +37,7 @@ async function savePicture(id: string, picture: Blob): Promise<boolean> {
 // Saves a pasted picture and returns an image to pin, or null if it couldn't
 // be saved
 export async function savePastedImage(file: Blob): Promise<ImageResult | null> {
-  const id = `pasted-${newPinId()}`;
+  const id = `pasted-${newId()}`;
   if (!(await savePicture(id, file))) return null;
   return {
     id,
