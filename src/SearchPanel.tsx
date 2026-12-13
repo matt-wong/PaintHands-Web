@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ImageResult, SearchResponse } from "./types";
 
 type Props = {
@@ -13,27 +13,42 @@ function SearchPanel({ onPin }: Props) {
   const [results, setResults] = useState<ImageResult[]>([]);
   // "Searching...", an error, or empty when there's nothing to say
   const [status, setStatus] = useState("");
+  // Counts searches, so an answer that arrives after a newer search (or after
+  // clearing) is ignored
+  const searchCount = useRef(0);
 
   // Without a search term, the server sends random images
   async function loadImages(text?: string) {
+    const thisSearch = ++searchCount.current;
     setStatus("Searching...");
     setResults([]);
     try {
-      // The server (worker/search.ts) calls Unsplash and Pixabay (10 each) and
+      // The server (worker/search.ts) calls Unsplash and Pixabay and
       // alternates them
       const res = await fetch(
         text ? `/api/search?q=${encodeURIComponent(text)}` : "/api/search",
       );
       if (!res.ok) throw new Error(`the server returned ${res.status}`);
       const data: SearchResponse = await res.json();
+      if (thisSearch !== searchCount.current) return;
       setResults(data.results);
       setStatus(
         data.errors.join(" · ") ||
           (data.results.length ? "" : "No images found."),
       );
     } catch (err) {
+      if (thisSearch !== searchCount.current) return;
       setStatus(`Search failed: ${err instanceof Error ? err.message : err}`);
     }
+  }
+
+  // The X button: empties the box and the results, and drops any search still
+  // on its way
+  function clear() {
+    searchCount.current++;
+    setQuery("");
+    setResults([]);
+    setStatus("");
   }
 
   // Before the first search there's nothing to show, so say what to do
@@ -49,11 +64,24 @@ function SearchPanel({ onPin }: Props) {
           if (query.trim()) loadImages(query);
         }}
       >
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search images..."
-        />
+        <span className="search-box">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search images..."
+          />
+          {/* Only shown when there's something to clear */}
+          {(query || results.length > 0 || status) && (
+            <button
+              type="button"
+              className="search-clear"
+              title="Clear the search and results"
+              onClick={clear}
+            >
+              ✕
+            </button>
+          )}
+        </span>
         <button type="submit">Search</button>
         <button type="button" onClick={() => loadImages()}>
           Random
