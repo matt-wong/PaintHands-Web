@@ -7,6 +7,13 @@ export type Env = {
   PIXABAY_API_KEY?: string;
 };
 
+// How many images a search or Random shows: fills a 7 x 3 grid
+const RESULT_COUNT = 21;
+
+// Each site is asked for the full amount, so if one fails the other still
+// fills the grid. Unsplash allows up to 30 per request, Pixabay up to 200.
+const PER_SOURCE = String(RESULT_COUNT);
+
 // Unsplash and Pixabay each send their own shape of data, so read it loosely
 type Json = any;
 
@@ -41,14 +48,14 @@ async function unsplash(env: Env, query?: string): Promise<ImageResult[]> {
       (
         await fetchJson(
           "https://api.unsplash.com/search/photos",
-          { query, per_page: "10" },
+          { query, per_page: PER_SOURCE },
           headers,
         )
       ).results
     : // Random sends back just the list of photos
       await fetchJson(
         "https://api.unsplash.com/photos/random",
-        { count: "10" },
+        { count: PER_SOURCE },
         headers,
       );
   return (photos ?? []).map((photo) => ({
@@ -63,16 +70,20 @@ async function unsplash(env: Env, query?: string): Promise<ImageResult[]> {
 }
 
 // Pixabay has no random option. With no search term it lists its most popular
-// images, up to 500 (50 pages of 10), so random picks one of those pages.
+// images, up to 500, so random picks one of the pages within those 500.
 async function pixabay(env: Env, query?: string): Promise<ImageResult[]> {
   const params: Record<string, string> = {
     // Pixabay takes its key as a URL parameter rather than a header
     key: apiKey(env, "PIXABAY_API_KEY"),
     image_type: "photo",
-    per_page: "10",
+    per_page: PER_SOURCE,
   };
   if (query) params.q = query;
-  else params.page = String(Math.floor(Math.random() * 50) + 1);
+  // Only whole pages, so the last one never runs past image 500
+  else
+    params.page = String(
+      Math.floor(Math.random() * Math.floor(500 / RESULT_COUNT)) + 1,
+    );
 
   const data = await fetchJson("https://pixabay.com/api/", params);
   return (data.hits ?? []).map((photo: Json) => ({
@@ -117,5 +128,5 @@ export async function searchImages(
     for (const list of lists) if (list[i]) results.push(list[i]);
   }
 
-  return { results, errors };
+  return { results: results.slice(0, RESULT_COUNT), errors };
 }
