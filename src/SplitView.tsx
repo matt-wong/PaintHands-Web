@@ -10,7 +10,8 @@ type Props = {
 };
 
 // Two panes stacked on top of each other, with a bar between them that can be
-// dragged up and down, or double-clicked to put it back in the middle
+// dragged up and down, or double-clicked to put it back in the middle. Its Up
+// and Down buttons jump it to 20/80 or 80/20.
 function SplitView({ top, bottom }: Props) {
   // How much of the height the top pane gets, in percent
   const [topPercent, setTopPercent] = useState(50);
@@ -44,7 +45,29 @@ function SplitView({ top, bottom }: Props) {
         }}
         // Double-clicking the bar puts it back in the middle
         onDoubleClick={() => setTopPercent(50)}
-      />
+      >
+        <div
+          className="splitter-buttons"
+          // Pressing a button doesn't start a drag or count as a double-click
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            title="Up: search gets 80%"
+            onClick={() => setTopPercent(20)}
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            title="Down: pinned images get 80%"
+            onClick={() => setTopPercent(80)}
+          >
+            ▼
+          </button>
+        </div>
+      </div>
 
       <div className="split-pane split-bottom">{bottom}</div>
     </div>

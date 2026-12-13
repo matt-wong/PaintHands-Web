@@ -270,7 +270,9 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 12px;
+  /* So the Up and Down buttons can sit at its right-hand end */
+  position: relative;
+  height: 16px;
   cursor: row-resize;
   /* On touch screens, dragging the bar moves it instead of scrolling the page */
   touch-action: none;
@@ -287,6 +289,34 @@ button:active {
 
 .splitter:hover {
   background-color: rgba(57, 108, 216, 0.3);
+}
+
+/* Up and Down buttons at the right-hand end of the bar */
+.splitter-buttons {
+  position: absolute;
+  right: 16px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.splitter-buttons button {
+  height: 14px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  background-color: rgba(128, 128, 128, 0.25);
+  box-shadow: none;
+}
+
+.splitter-buttons button:hover {
+  background-color: rgba(57, 108, 216, 0.5);
 }
 
 /* Pinned images fill the top pane and scroll on their own */
