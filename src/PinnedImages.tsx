@@ -49,7 +49,7 @@ function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
     return (
       <section className="pinned">
         <p className="hint">
-          Click a search result, or paste an image, to pin it here.
+          Pin a search result, or paste an image, to add it here.
         </p>
       </section>
     );

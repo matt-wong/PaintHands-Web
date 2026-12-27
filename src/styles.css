@@ -579,6 +579,54 @@ button:active {
   line-height: 1;
 }
 
+/* A search result shown larger (ImagePreview.tsx), over a dark background
+   like the hand of cards */
+.image-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background-color: rgba(0, 0, 0, 0.65);
+  animation: card-fan-in 0.2s ease;
+}
+
+.image-preview img {
+  max-width: 90vw;
+  max-height: 75vh;
+  object-fit: contain;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* The credit on the left and the Pin button on the right, under the image */
+.image-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #fff;
+  font-size: 0.85em;
+}
+
+.image-preview-bar a {
+  color: inherit;
+}
+
+.image-preview-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* The front card's credit, under the hand */
 .card-fan-caption {
   font-size: 0.85em;

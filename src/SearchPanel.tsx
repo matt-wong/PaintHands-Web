@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import ImagePreview from "./ImagePreview";
 import type { ImageResult, SearchResponse } from "./types";
 
 type Props = {
@@ -7,12 +8,15 @@ type Props = {
 };
 
 // Search box, Search and Random along the top, results underneath, and a More
-// button at the bottom that adds a search's next page (Random has none). Clicking a result pins it.
+// button at the bottom that adds a search's next page (Random has none).
+// Clicking a result shows it larger in a popup, with a Pin button.
 function SearchPanel({ onPin }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ImageResult[]>([]);
   // "Searching...", an error, or empty when there's nothing to say
   const [status, setStatus] = useState("");
+  // The result shown larger in the popup, if any
+  const [preview, setPreview] = useState<ImageResult | null>(null);
   // Counts searches, so an answer that arrives after a newer search (or after
   // clearing) is ignored
   const searchCount = useRef(0);
@@ -140,8 +144,8 @@ function SearchPanel({ onPin }: Props) {
                 src={img.thumbnail}
                 alt={img.title}
                 loading="lazy"
-                title="Click to pin"
-                onClick={() => onPin(img)}
+                title="Click to see it larger"
+                onClick={() => setPreview(img)}
               />
               {/* Credit the photographer and link back to the image's page */}
               <footer>
@@ -162,6 +166,16 @@ function SearchPanel({ onPin }: Props) {
           </div>
         )}
       </div>
+      {preview && (
+        <ImagePreview
+          image={preview}
+          onPin={() => {
+            onPin(preview);
+            setPreview(null);
+          }}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </section>
   );
 }
