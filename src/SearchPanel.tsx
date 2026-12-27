@@ -2,6 +2,10 @@ import { useRef, useState } from "react";
 import ImagePreview from "./ImagePreview";
 import type { ImageResult, SearchResponse } from "./types";
 
+// How long a click waits, in milliseconds, to see whether it's the first half
+// of a double-click before opening the popup
+const DOUBLE_CLICK_WAIT = 250;
+
 type Props = {
   // Adds a pin for a result (each click adds another)
   onPin: (image: ImageResult) => void;
@@ -9,7 +13,8 @@ type Props = {
 
 // Search box, Search and Random along the top, results underneath, and a More
 // button at the bottom that adds a search's next page (Random has none).
-// Clicking a result shows it larger in a popup, with a Pin button.
+// Clicking a result shows it larger in a popup, with a Pin button;
+// double-clicking it pins it straight away.
 function SearchPanel({ onPin }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ImageResult[]>([]);
@@ -17,6 +22,9 @@ function SearchPanel({ onPin }: Props) {
   const [status, setStatus] = useState("");
   // The result shown larger in the popup, if any
   const [preview, setPreview] = useState<ImageResult | null>(null);
+  // The popup waiting to open after a click, until it's clear no second click
+  // is coming
+  const clickTimer = useRef<number | undefined>(undefined);
   // Counts searches, so an answer that arrives after a newer search (or after
   // clearing) is ignored
   const searchCount = useRef(0);
@@ -144,8 +152,20 @@ function SearchPanel({ onPin }: Props) {
                 src={img.thumbnail}
                 alt={img.title}
                 loading="lazy"
-                title="Click to see it larger"
-                onClick={() => setPreview(img)}
+                title="Click to see it larger, double-click to pin"
+                onClick={(e) => {
+                  // The second click of a double-click is handled below
+                  if (e.detail > 1) return;
+                  clearTimeout(clickTimer.current);
+                  clickTimer.current = window.setTimeout(
+                    () => setPreview(img),
+                    DOUBLE_CLICK_WAIT,
+                  );
+                }}
+                onDoubleClick={() => {
+                  clearTimeout(clickTimer.current);
+                  onPin(img);
+                }}
               />
               {/* Credit the photographer and link back to the image's page */}
               <footer>
