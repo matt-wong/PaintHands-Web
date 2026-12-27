@@ -7,10 +7,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // /api/search?q=red+apples, or /api/search alone for random images
+    // /api/search?q=red+apples&page=2, or /api/search alone for random images
     if (url.pathname === "/api/search") {
       const query = url.searchParams.get("q")?.trim() || undefined;
-      return Response.json(await searchImages(env, query));
+      const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+      return Response.json(await searchImages(env, page, query));
     }
 
     return new Response("Not found", { status: 404 });

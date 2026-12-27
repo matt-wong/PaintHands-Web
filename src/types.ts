@@ -22,6 +22,8 @@ export type ImageResult = {
 export type SearchResponse = {
   results: ImageResult[];
   errors: string[];
+  // Whether asking for the next page would bring more images
+  hasMore: boolean;
 };
 
 // How a pinned image is shown. These are settings applied on top of the

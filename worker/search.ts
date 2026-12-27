@@ -7,12 +7,16 @@ export type Env = {
   PIXABAY_API_KEY?: string;
 };
 
-// How many images a search or Random shows: fills a 7 x 3 grid
-const RESULT_COUNT = 21;
+// How many images one page of results shows: fills a 7 x 3 grid. Each site
+// gives its share, so going to the next page never skips any images.
+const UNSPLASH_PER_PAGE = 11;
+const PIXABAY_PER_PAGE = 10;
 
-// Each site is asked for the full amount, so if one fails the other still
-// fills the grid. Unsplash allows up to 30 per request, Pixabay up to 200.
-const PER_SOURCE = String(RESULT_COUNT);
+// Pixabay only lets a search reach its first 500 images
+const PIXABAY_MAX_PAGE = Math.floor(500 / PIXABAY_PER_PAGE);
+
+// One site's page of images, and whether it has more after this page
+type SourcePage = { images: ImageResult[]; hasMore: boolean };
 
 // Unsplash and Pixabay each send their own shape of data, so read it loosely
 type Json = any;
@@ -38,27 +42,37 @@ async function fetchJson(
   return res.json();
 }
 
-// With no search term, asks for random photos instead
-async function unsplash(env: Env, query?: string): Promise<ImageResult[]> {
+// With no search term, asks for random photos instead (which have no pages:
+// every call is a fresh batch)
+async function unsplash(
+  env: Env,
+  page: number,
+  query?: string,
+): Promise<SourcePage> {
   const headers = {
     Authorization: `Client-ID ${apiKey(env, "UNSPLASH_ACCESS_KEY")}`,
   };
-  const photos: Json[] = query
-    ? // Search wraps the photos in a "results" field
-      (
-        await fetchJson(
-          "https://api.unsplash.com/search/photos",
-          { query, per_page: PER_SOURCE },
-          headers,
-        )
-      ).results
-    : // Random sends back just the list of photos
-      await fetchJson(
-        "https://api.unsplash.com/photos/random",
-        { count: PER_SOURCE },
-        headers,
-      );
-  return (photos ?? []).map((photo) => ({
+  let photos: Json[];
+  // Random has no More: every call is just a fresh batch
+  let hasMore = false;
+  if (query) {
+    // Search wraps the photos in a "results" field, with the number of pages
+    const data = await fetchJson(
+      "https://api.unsplash.com/search/photos",
+      { query, page: String(page), per_page: String(UNSPLASH_PER_PAGE) },
+      headers,
+    );
+    photos = data.results ?? [];
+    hasMore = page < (data.total_pages ?? 0);
+  } else {
+    // Random sends back just the list of photos
+    photos = await fetchJson(
+      "https://api.unsplash.com/photos/random",
+      { count: String(UNSPLASH_PER_PAGE) },
+      headers,
+    );
+  }
+  const images = (photos ?? []).map((photo) => ({
     id: `unsplash-${photo.id}`,
     title: photo.alt_description ?? "",
     thumbnail: photo.urls?.small ?? "",
@@ -67,26 +81,33 @@ async function unsplash(env: Env, query?: string): Promise<ImageResult[]> {
     source: "Unsplash",
     page_url: photo.links?.html ?? "",
   }));
+  return { images, hasMore };
 }
 
 // Pixabay has no random option. With no search term it lists its most popular
 // images, up to 500, so random picks one of the pages within those 500.
-async function pixabay(env: Env, query?: string): Promise<ImageResult[]> {
+async function pixabay(
+  env: Env,
+  page: number,
+  query?: string,
+): Promise<SourcePage> {
+  // Asking past image 500 is an error, so stop there
+  if (query && page > PIXABAY_MAX_PAGE) return { images: [], hasMore: false };
   const params: Record<string, string> = {
     // Pixabay takes its key as a URL parameter rather than a header
     key: apiKey(env, "PIXABAY_API_KEY"),
     image_type: "photo",
-    per_page: PER_SOURCE,
+    per_page: String(PIXABAY_PER_PAGE),
   };
-  if (query) params.q = query;
-  // Only whole pages, so the last one never runs past image 500
-  else
-    params.page = String(
-      Math.floor(Math.random() * Math.floor(500 / RESULT_COUNT)) + 1,
-    );
+  if (query) {
+    params.q = query;
+    params.page = String(page);
+  } else {
+    params.page = String(Math.floor(Math.random() * PIXABAY_MAX_PAGE) + 1);
+  }
 
   const data = await fetchJson("https://pixabay.com/api/", params);
-  return (data.hits ?? []).map((photo: Json) => ({
+  const images = (data.hits ?? []).map((photo: Json) => ({
     id: `pixabay-${photo.id}`,
     title: photo.tags ?? "",
     thumbnail: photo.webformatURL ?? "",
@@ -95,11 +116,19 @@ async function pixabay(env: Env, query?: string): Promise<ImageResult[]> {
     source: "Pixabay",
     page_url: photo.pageURL ?? "",
   }));
+  const reachable = Math.min(data.totalHits ?? 0, 500);
+  return {
+    images,
+    // Random has no More
+    hasMore: !!query && page * PIXABAY_PER_PAGE < reachable,
+  };
 }
 
-// With no search term, sends random images instead
+// One page of results (page 1 first). With no search term, sends one batch of
+// random images instead, with no further pages.
 export async function searchImages(
   env: Env,
+  page: number,
   query?: string,
 ): Promise<SearchResponse> {
   const sources = [
@@ -108,13 +137,17 @@ export async function searchImages(
   ];
   // Ask both sites at the same time; one failing doesn't stop the other
   const outcomes = await Promise.allSettled(
-    sources.map(({ search }) => search(env, query)),
+    sources.map(({ search }) => search(env, page, query)),
   );
 
   const lists: ImageResult[][] = [];
   const errors: string[] = [];
+  let hasMore = false;
   outcomes.forEach((outcome, i) => {
-    if (outcome.status === "fulfilled") lists.push(outcome.value);
+    if (outcome.status === "fulfilled") {
+      lists.push(outcome.value.images);
+      if (outcome.value.hasMore) hasMore = true;
+    }
     else
       errors.push(
         `${sources[i].name}: ${outcome.reason?.message ?? outcome.reason}`,
@@ -128,5 +161,5 @@ export async function searchImages(
     for (const list of lists) if (list[i]) results.push(list[i]);
   }
 
-  return { results: results.slice(0, RESULT_COUNT), errors };
+  return { results, errors, hasMore };
 }

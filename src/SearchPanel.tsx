@@ -6,8 +6,8 @@ type Props = {
   onPin: (image: ImageResult) => void;
 };
 
-// Search box, Search and Random along the top, results underneath. Clicking a
-// result pins it.
+// Search box, Search and Random along the top, results underneath, and a More
+// button at the bottom that adds a search's next page (Random has none). Clicking a result pins it.
 function SearchPanel({ onPin }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ImageResult[]>([]);
@@ -16,22 +16,38 @@ function SearchPanel({ onPin }: Props) {
   // Counts searches, so an answer that arrives after a newer search (or after
   // clearing) is ignored
   const searchCount = useRef(0);
+  // What the results on screen were searched for (undefined for Random) and
+  // the last page shown, so More knows what to ask for next
+  const shown = useRef<{ text?: string; page: number }>({ page: 0 });
+  // Whether the server says there's another page
+  const [hasMore, setHasMore] = useState(false);
+  // True while More is waiting for its page
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  // Without a search term, the server sends random images
+  // Asks the server (worker/search.ts) for one page. It calls Unsplash and
+  // Pixabay and alternates them; without a search term it sends random images.
+  async function fetchPage(text: string | undefined, page: number) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (text) params.set("q", text);
+    const res = await fetch(`/api/search?${params}`);
+    if (!res.ok) throw new Error(`the server returned ${res.status}`);
+    return (await res.json()) as SearchResponse;
+  }
+
+  // A new search (or Random): replaces the results with the first page
   async function loadImages(text?: string) {
     const thisSearch = ++searchCount.current;
+    shown.current = { text, page: 0 };
     setStatus("Searching...");
     setResults([]);
+    setHasMore(false);
+    setLoadingMore(false);
     try {
-      // The server (worker/search.ts) calls Unsplash and Pixabay and
-      // alternates them
-      const res = await fetch(
-        text ? `/api/search?q=${encodeURIComponent(text)}` : "/api/search",
-      );
-      if (!res.ok) throw new Error(`the server returned ${res.status}`);
-      const data: SearchResponse = await res.json();
+      const data = await fetchPage(text, 1);
       if (thisSearch !== searchCount.current) return;
+      shown.current.page = 1;
       setResults(data.results);
+      setHasMore(data.hasMore);
       setStatus(
         data.errors.join(" · ") ||
           (data.results.length ? "" : "No images found."),
@@ -42,13 +58,40 @@ function SearchPanel({ onPin }: Props) {
     }
   }
 
+  // The More button: adds the next page under the results already shown
+  async function loadMore() {
+    const thisSearch = searchCount.current;
+    const { text, page } = shown.current;
+    setLoadingMore(true);
+    try {
+      const data = await fetchPage(text, page + 1);
+      if (thisSearch !== searchCount.current) return;
+      shown.current.page = page + 1;
+      // A site can send an image that's already showing, so skip repeats
+      setResults((current) => {
+        const ids = new Set(current.map((img) => img.id));
+        return [...current, ...data.results.filter((img) => !ids.has(img.id))];
+      });
+      setHasMore(data.hasMore);
+      setStatus(data.errors.join(" · "));
+    } catch (err) {
+      if (thisSearch !== searchCount.current) return;
+      setStatus(`More failed: ${err instanceof Error ? err.message : err}`);
+    } finally {
+      if (thisSearch === searchCount.current) setLoadingMore(false);
+    }
+  }
+
   // The X button: empties the box and the results, and drops any search still
   // on its way
   function clear() {
     searchCount.current++;
+    shown.current = { page: 0 };
     setQuery("");
     setResults([]);
     setStatus("");
+    setHasMore(false);
+    setLoadingMore(false);
   }
 
   // Before the first search there's nothing to show, so say what to do
@@ -110,6 +153,14 @@ function SearchPanel({ onPin }: Props) {
             </figure>
           ))}
         </div>
+        {/* Stays at the bottom of the results area while they scroll */}
+        {results.length > 0 && hasMore && (
+          <div className="search-more">
+            <button type="button" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? "Loading..." : "More"}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

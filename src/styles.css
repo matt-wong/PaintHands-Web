@@ -673,6 +673,27 @@ button:active {
   overflow-y: auto;
 }
 
+/* The More button, docked to the bottom of the scrolling results */
+.search-more {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px 12px;
+  /* Fades the results out behind it */
+  background: linear-gradient(transparent, rgba(128, 128, 128, 0.25));
+  pointer-events: none;
+}
+
+.search-more button {
+  pointer-events: auto;
+}
+
+.search-more button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .search-body .hint {
   margin: 0 0 12px;
 }
