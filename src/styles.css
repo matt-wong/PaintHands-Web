@@ -673,7 +673,9 @@ button:active {
 .search-header {
   display: flex;
   justify-content: center;
-  gap: 5px;
+  align-items: center;
+  /* Room for the pixel buttons' black frames, which sit outside them */
+  gap: 16px;
   padding: 12px 16px;
 }
 
@@ -796,4 +798,78 @@ button:active {
   .search-clear:hover {
     color: #ffffff;
   }
+}
+
+/* 8-bit pixel buttons (Search, Random, More, Pin), after "Pure CSS Retro 8Bit
+   Button" on FreeFrontend (MIT licence). The black frame is drawn by
+   ::before (top and bottom) and ::after (left and right), each sticking out
+   --px beyond the button; where they overlap they leave stepped corners. The
+   inset shadow is the darker edge: bottom-right normally, top-left when
+   pressed. */
+.pixel-btn {
+  --px: 4px;
+  --face: #92cd41;
+  --face-hover: #76c442;
+  --edge: #4aa52e;
+  position: relative;
+  margin: var(--px);
+  padding: 10px 14px;
+  border: none;
+  border-radius: 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 1;
+  color: #fff;
+  background: var(--face);
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 0 var(--edge);
+}
+
+.pixel-btn:hover,
+.pixel-btn:focus-visible {
+  background: var(--face-hover);
+  box-shadow: inset calc(var(--px) * -1.5) calc(var(--px) * -1.5) 0 0
+    var(--edge);
+}
+
+.pixel-btn:active {
+  background: var(--face);
+  box-shadow: inset var(--px) var(--px) 0 0 var(--edge);
+}
+
+.pixel-btn::before,
+.pixel-btn::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  box-sizing: content-box;
+  pointer-events: none;
+}
+
+.pixel-btn::before {
+  top: calc(var(--px) * -1);
+  left: 0;
+  border-top: var(--px) solid #000;
+  border-bottom: var(--px) solid #000;
+}
+
+.pixel-btn::after {
+  top: 0;
+  left: calc(var(--px) * -1);
+  border-left: var(--px) solid #000;
+  border-right: var(--px) solid #000;
+}
+
+.pixel-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+  background: var(--face);
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 0 var(--edge);
+}
+
+.pixel-btn--coral {
+  --face: #ff7f50;
+  --face-hover: #f26a3a;
+  --edge: #c44e2a;
 }

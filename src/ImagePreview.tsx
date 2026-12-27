@@ -48,7 +48,7 @@ function ImagePreview({ image, onPin, onClose }: Props) {
           {image.creator ? `${image.creator} · ` : ""}
           {image.source}
         </a>
-        <button type="button" onClick={onPin}>
+        <button type="button" className="pixel-btn" onClick={onPin}>
           Pin
         </button>
       </div>

@@ -137,8 +137,14 @@ function SearchPanel({ onPin }: Props) {
             </button>
           )}
         </span>
-        <button type="submit">Search</button>
-        <button type="button" onClick={() => loadImages()}>
+        <button type="submit" className="pixel-btn">
+          Search
+        </button>
+        <button
+          type="button"
+          className="pixel-btn pixel-btn--coral"
+          onClick={() => loadImages()}
+        >
           Random
         </button>
       </form>
@@ -180,7 +186,12 @@ function SearchPanel({ onPin }: Props) {
         {/* Stays at the bottom of the results area while they scroll */}
         {results.length > 0 && hasMore && (
           <div className="search-more">
-            <button type="button" onClick={loadMore} disabled={loadingMore}>
+            <button
+              type="button"
+              className="pixel-btn"
+              onClick={loadMore}
+              disabled={loadingMore}
+            >
               {loadingMore ? "Loading..." : "More"}
             </button>
           </div>
