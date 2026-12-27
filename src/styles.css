@@ -690,8 +690,28 @@ button:active {
 .search-box input {
   flex: 1;
   min-width: 0;
+  /* Dark orchid with a thick black border, square corners and the pixel
+     font, to sit with the pixel buttons */
+  border: 4px solid #000;
+  border-radius: 0;
+  box-shadow: none;
+  background: #9932cc;
+  color: #fff;
+  font-family: "Press Start 2P", monospace;
+  font-size: 11px;
+  font-weight: normal;
   /* Room on the right so the text doesn't run under the X */
   padding-right: 2.4em;
+}
+
+.search-box input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* A lighter orchid while typing in it */
+.search-box input:focus {
+  border-color: #000;
+  background: #ba55d3;
 }
 
 .search-clear {
@@ -706,14 +726,15 @@ button:active {
   border-radius: 50%;
   font-size: 0.85em;
   line-height: 1;
-  color: #888;
+  /* White on the purple box */
+  color: rgba(255, 255, 255, 0.75);
   background: transparent;
   box-shadow: none;
 }
 
 .search-clear:hover {
-  color: #0f0f0f;
-  background-color: rgba(128, 128, 128, 0.2);
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.2);
 }
 
 /* The results fill the rest of the bottom pane and scroll on their own */
@@ -793,10 +814,6 @@ button:active {
 
   button:active {
     background-color: #0f0f0f69;
-  }
-
-  .search-clear:hover {
-    color: #ffffff;
   }
 }
 
