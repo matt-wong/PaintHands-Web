@@ -1,14 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AdjustedImage from "./AdjustedImage";
 import CardFan from "./CardFan";
 import { frameColour } from "./frameColour";
+import { StrongScroll } from "./strongScroll";
 import type { PinnedImage } from "./types";
-
-// After the hand of cards closes, how long the wheel must be still, in
-// milliseconds, before scrolling over the pins can open it again. Without this
-// the rest of a big scroll (a trackpad keeps sending it for a moment after
-// the fingers lift) reopens it straight away.
-const WHEEL_QUIET = 300;
 
 type Props = {
   pins: PinnedImage[];
@@ -24,10 +19,31 @@ function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
   // While the pins are shown as a hand of cards in a popup: which pin was in
   // front when it opened. Null when it's closed.
   const [fanStart, setFanStart] = useState<number | null>(null);
-  // Set when the hand of cards closes, until the wheel has been still for
-  // WHEEL_QUIET; and when the wheel was last moved over the pins
-  const wheelBlocked = useRef(false);
-  const lastWheel = useRef(0);
+  // Only a strong scroll down opens the hand, not a small nudge (see
+  // strongScroll.ts)
+  const [strong] = useState(() => new StrongScroll("down"));
+
+  const row = useRef<HTMLDivElement>(null);
+
+  // A strong scroll down over the pins opens the hand of cards, with the
+  // pin under the mouse in front (or the middle one, between pins). Sideways
+  // scrolling still scrolls the row. Listens on the whole window and checks
+  // what's under the mouse itself: the browser keeps sending a scroll to
+  // wherever it started (the hand of cards, if it closed it), so events over
+  // the pins can go elsewhere for a while.
+  useEffect(() => {
+    function onWheel(e: WheelEvent) {
+      if (fanStart !== null || !row.current) return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      if (!under || !row.current.contains(under)) return;
+      if (!strong.feed(e)) return;
+      const figure = under.closest("figure");
+      const index = figure ? Array.from(row.current.children).indexOf(figure) : -1;
+      setFanStart(index >= 0 ? index : Math.floor((pins.length - 1) / 2));
+    }
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  });
 
   if (pins.length === 0) {
     return (
@@ -52,34 +68,12 @@ function PinnedImages({ pins, selectedId, onSelect, onUnpin }: Props) {
               .querySelector(`.pinned-row figure[data-pin-id="${CSS.escape(id)}"]`)
               ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
           }}
-          onClose={() => {
-            setFanStart(null);
-            wheelBlocked.current = true;
-            lastWheel.current = Date.now();
-          }}
+          onClose={() => setFanStart(null)}
         />
       )}
       <div
         className="pinned-row"
-        // Scrolling up or down over the pins also opens the hand of cards, with the
-        // pin under the mouse in front (or the middle one, between pins).
-        // Sideways scrolling still scrolls the row.
-        onWheel={(e) => {
-          if (fanStart !== null) return;
-          const now = Date.now();
-          const quiet = now - lastWheel.current >= WHEEL_QUIET;
-          lastWheel.current = now;
-          if (wheelBlocked.current) {
-            if (!quiet) return;
-            wheelBlocked.current = false;
-          }
-          if (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-          const figure = (e.target as HTMLElement).closest("figure");
-          const index = figure
-            ? Array.from(e.currentTarget.children).indexOf(figure)
-            : -1;
-          setFanStart(index >= 0 ? index : Math.floor((pins.length - 1) / 2));
-        }}
+        ref={row}
       >
         {/* Keyed by the pin's own id, since the same image can be pinned twice */}
         {pins.map(({ id, image: img, adjust }) => (

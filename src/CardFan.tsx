@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import AdjustedImage from "./AdjustedImage";
 import { frameColour } from "./frameColour";
+import { StrongScroll } from "./strongScroll";
 import type { PinnedImage } from "./types";
 
 // How the hand looks: how much each card tilts and shrinks per step from the
@@ -10,12 +11,9 @@ import type { PinnedImage } from "./types";
 const TILT = 4;
 const MAX_TILT = 16;
 const SHRINK = 0.05;
-// How far to scroll (mouse wheel or trackpad), in pixels, to move on by one
-// card. Bigger is slower.
+// How far to scroll sideways (trackpad, or Shift + mouse wheel), in pixels, to
+// move on by one card. Bigger is slower.
 const SCROLL_PER_CARD = 120;
-// How long the wheel must be still, in milliseconds, after the popup opens
-// before scrolling steps through the cards
-const WHEEL_QUIET = 200;
 // How long the popup takes to fade out, in milliseconds (matches styles.css)
 const FADE_OUT = 200;
 
@@ -44,18 +42,15 @@ function cardStyle(steps: number): CSSProperties {
 // a hand of cards, with one in front in the middle and the rest fanned out
 // beneath it to the left and right. Clicking a side card brings it to the
 // front; clicking the front card closes the popup and scrolls the row to
-// that pin. The arrow keys and the mouse wheel step through the cards too.
+// that pin. The arrow keys and scrolling sideways step through the cards too,
+// and a strong scroll up closes it.
 // The real pinned images are left as they are.
 function CardFan({ pins, start, onPick, onClose }: Props) {
   const [front, setFront] = useState(start);
+  // Tells a strong scroll up, which closes the popup (strongScroll.ts)
+  const [strong] = useState(() => new StrongScroll("up"));
   // How far the wheel has scrolled since the last step, in pixels
   const scrolled = useRef(0);
-  // The popup can be opened by scrolling, and the rest of that scroll (a
-  // trackpad keeps sending it for a moment after the fingers lift) would step
-  // through the cards. So the wheel only counts once it has stopped for a
-  // moment since the popup opened.
-  const wheelReady = useRef(false);
-  const lastWheel = useRef(Date.now());
   // Set while the popup fades out, just before it goes
   const [closing, setClosing] = useState(false);
 
@@ -83,6 +78,33 @@ function CardFan({ pins, start, onPick, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Scrolling sideways steps through the cards: the distance is added up, and
+  // the hand moves on one card for every SCROLL_PER_CARD pixels. A strong
+  // scroll up closes the popup. Listens on the whole window: the
+  // browser keeps sending a scroll to wherever it started (the pins
+  // underneath, if it opened the popup), so events over the popup can go
+  // elsewhere for a while.
+  useEffect(() => {
+    function onWheel(e: WheelEvent) {
+      // Nothing counts while it fades out
+      if (closing) return;
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
+        if (strong.feed(e)) close();
+        return;
+      }
+      const by = e.deltaX;
+      // Turning back the other way starts the count again
+      if (Math.sign(by) !== Math.sign(scrolled.current)) scrolled.current = 0;
+      scrolled.current += by;
+      if (Math.abs(scrolled.current) >= SCROLL_PER_CARD) {
+        step(Math.sign(scrolled.current));
+        scrolled.current = 0;
+      }
+    }
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  });
+
   if (pins.length === 0) return null;
   const current = pins[shown].image;
 
@@ -93,25 +115,6 @@ function CardFan({ pins, start, onPick, onClose }: Props) {
       // Clicking the dark area around the cards closes the popup
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
-      }}
-      // Scrolling steps through the cards: the distance is added up, and the
-      // hand moves on one card for every SCROLL_PER_CARD pixels
-      onWheel={(e) => {
-        if (!wheelReady.current) {
-          const now = Date.now();
-          const quiet = now - lastWheel.current >= WHEEL_QUIET;
-          lastWheel.current = now;
-          if (!quiet) return;
-          wheelReady.current = true;
-        }
-        const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        // Turning back the other way starts the count again
-        if (Math.sign(by) !== Math.sign(scrolled.current)) scrolled.current = 0;
-        scrolled.current += by;
-        if (Math.abs(scrolled.current) >= SCROLL_PER_CARD) {
-          step(Math.sign(scrolled.current));
-          scrolled.current = 0;
-        }
       }}
     >
       <button
