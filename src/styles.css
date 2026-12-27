@@ -270,7 +270,7 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* So the Up and Down buttons can sit at its right-hand end */
+  /* So the Up and Down buttons can sit in its middle */
   position: relative;
   height: 16px;
   cursor: row-resize;
@@ -291,15 +291,23 @@ button:active {
   background-color: rgba(57, 108, 216, 0.3);
 }
 
-/* Up and Down buttons at the right-hand end of the bar */
+/* Up and Down buttons in the middle of the bar, one either side of the grip */
 .splitter-buttons {
   position: absolute;
-  right: 16px;
+  left: 50%;
   top: 0;
   bottom: 0;
+  transform: translateX(-50%);
   display: flex;
-  gap: 4px;
+  /* Leaves room for the grip between the two buttons */
+  gap: 56px;
   align-items: center;
+  /* The gap between the buttons still lets the grip be dragged */
+  pointer-events: none;
+}
+
+.splitter-buttons button {
+  pointer-events: auto;
 }
 
 .splitter-buttons button {
