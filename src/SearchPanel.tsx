@@ -25,6 +25,8 @@ function SearchPanel({ onPin }: Props) {
   // The popup waiting to open after a click, until it's clear no second click
   // is coming
   const clickTimer = useRef<number | undefined>(undefined);
+  // The search box, so clearing can put the cursor back in it
+  const searchBox = useRef<HTMLInputElement>(null);
   // Counts searches, so an answer that arrives after a newer search (or after
   // clearing) is ignored
   const searchCount = useRef(0);
@@ -104,6 +106,8 @@ function SearchPanel({ onPin }: Props) {
     setStatus("");
     setHasMore(false);
     setLoadingMore(false);
+    // Ready to type the next search
+    searchBox.current?.focus();
   }
 
   // Before the first search there's nothing to show, so say what to do
@@ -121,6 +125,7 @@ function SearchPanel({ onPin }: Props) {
       >
         <span className="search-box">
           <input
+            ref={searchBox}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search images..."
