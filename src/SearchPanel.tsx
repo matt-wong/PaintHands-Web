@@ -38,7 +38,7 @@ function SearchPanel({ onPin }: Props) {
   // True while More is waiting for its page
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Asks the server (worker/search.ts) for one page. It calls Unsplash and
+  // Asks the server (server/search.ts) for one page. It calls Unsplash and
   // Pixabay and alternates them; without a search term it sends random images.
   async function fetchPage(text: string | undefined, page: number) {
     const params = new URLSearchParams({ page: String(page) });

@@ -1,4 +1,4 @@
-// Shared by the page (src/) and the server (worker/), so both agree on the shape
+// Shared by the page (src/) and the server (server/), so both agree on the shape
 
 // One image from a search, whichever site it came from
 export type ImageResult = {

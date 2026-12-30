@@ -1,7 +1,6 @@
 import type { ImageResult, SearchResponse } from "../src/types";
 
-// The API keys. They live only on the server, never in the page: locally in
-// .env, online as Cloudflare secrets.
+// The API keys. They live only on the server (in .env), never in the page.
 export type Env = {
   UNSPLASH_ACCESS_KEY?: string;
   PIXABAY_API_KEY?: string;
@@ -27,19 +26,33 @@ function apiKey(env: Env, name: keyof Env): string {
   return key;
 }
 
+// Pixabay asks apps to remember its answers for 24 hours. Unsplash's searches are
+// remembered too, to save on its request limit.
+const DAY = 24 * 60 * 60 * 1000;
+const cache = new Map<string, { data: Json; expires: number }>();
+
 async function fetchJson(
   endpoint: string,
   params: Record<string, string>,
   headers: Record<string, string> = {},
 ): Promise<Json> {
   const url = `${endpoint}?${new URLSearchParams(params)}`;
+  const saved = cache.get(url);
+  if (saved && saved.expires > Date.now()) return saved.data;
   // Pixabay turns away requests that don't say what program is asking
   // (it answers "429 Too Many Requests"), so always name the app
   const res = await fetch(url, {
     headers: { "User-Agent": "PaintHands", ...headers },
   });
   if (!res.ok) throw new Error(`returned ${res.status} ${res.statusText}`);
-  return res.json();
+  const data = await res.json();
+  // Unsplash's random photos have no page, and should be new every time
+  if ("page" in params) {
+    cache.set(url, { data, expires: Date.now() + DAY });
+    // Full: the first is the oldest
+    if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  }
+  return data;
 }
 
 // With no search term, asks for random photos instead (which have no pages:
