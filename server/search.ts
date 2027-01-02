@@ -93,6 +93,7 @@ async function unsplash(
     creator: photo.user?.name ?? "",
     source: "Unsplash",
     page_url: photo.links?.html ?? "",
+    download_location: photo.links?.download_location,
   }));
   return { images, hasMore };
 }
@@ -175,4 +176,14 @@ export async function searchImages(
   }
 
   return { results, errors, hasMore };
+}
+
+// Tells Unsplash a photo was used, which its rules ask for
+export async function reportDownload(env: Env, address: string): Promise<void> {
+  const res = await fetch(address, {
+    headers: { Authorization: `Client-ID ${apiKey(env, "UNSPLASH_ACCESS_KEY")}` },
+    // Never takes our key to another address
+    redirect: "error",
+  });
+  if (!res.ok) throw new Error(`Unsplash returned ${res.status} for a download`);
 }

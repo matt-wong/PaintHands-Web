@@ -15,6 +15,8 @@ export type ImageResult = {
   // Set by the page once the picture itself is saved in this browser
   // (imageStore.ts), so it's shown from there instead of its web address
   saved?: boolean;
+  // Unsplash only: the address the server calls when the photo is pinned
+  download_location?: string;
 };
 
 // What /api/search sends back. A site that fails adds a message to `errors`

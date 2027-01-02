@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import type { Project } from "../src/types";
+import type { PinnedImage, Project } from "../src/types";
 import { app } from "./app";
 import { pool } from "./db";
 
@@ -8,6 +8,17 @@ import { pool } from "./db";
 // Google, Unsplash and Pixabay are made up.
 
 const SITE = "http://localhost:5173";
+const PING = "https://api.unsplash.com/photos/abc/download?ixid=1";
+const APPLE = {
+  id: "unsplash-abc",
+  title: "A red apple",
+  thumbnail: "https://images.unsplash.com/abc?w=400",
+  url: "https://images.unsplash.com/abc?w=1080",
+  creator: "Ann",
+  source: "Unsplash",
+  page_url: "https://unsplash.com/photos/abc",
+};
+const PLAIN = { brightness: 100, contrast: 100, saturation: 100, hue: 0 };
 
 // Who Google says is signing in
 let googleProfile = {};
@@ -18,8 +29,9 @@ const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestIni
     const profile = Buffer.from(JSON.stringify(googleProfile)).toString("base64url");
     return Response.json({ access_token: "a", id_token: `e30.${profile}.x` });
   }
-  if (url.includes("/photos/random")) return Response.json([{ id: "abc" }]);
-  if (url.includes("/search/photos")) return Response.json({ results: [{ id: "abc" }] });
+  const photo = { id: "abc", links: { download_location: PING } };
+  if (url.includes("/photos/random")) return Response.json([photo]);
+  if (url.includes("/search/photos")) return Response.json({ results: [photo] });
   if (url.includes("pixabay.com")) return Response.json({ hits: [{ id: 1 }] });
   return Response.json({});
 });
@@ -79,6 +91,19 @@ async function newPerson() {
   };
 }
 
+// Someone new, with their first project open
+async function newPainter() {
+  const me = await newPerson();
+  const [{ id: projectId }] = await me.projects();
+  const path = `/projects/${projectId}/pins`;
+  return {
+    ...me,
+    projectId,
+    pins: async (): Promise<PinnedImage[]> => (await me.send("GET", path)).json(),
+    pin: async (to = path): Promise<PinnedImage> => (await me.send("POST", to, APPLE)).json(),
+  };
+}
+
 test("only confirmed emails on the list can sign in", async () => {
   process.env.ALLOWED_EMAILS = "";
   expect((await signIn("ann@example.com")).goesTo).toMatch(/^\/\?error=not_allowed/);
@@ -98,10 +123,15 @@ test("only confirmed emails on the list can sign in", async () => {
 });
 
 test("everything needs someone signed in", async () => {
+  const id = randomUUID();
   for (const [method, path] of [
     ["GET", "/search?q=apples"],
     ["GET", "/projects"],
-    ["POST", `/projects/${randomUUID()}/open`],
+    ["POST", `/projects/${id}/open`],
+    ["GET", `/projects/${id}/pins`],
+    ["POST", `/projects/${id}/pins`],
+    ["PATCH", `/pins/${id}`],
+    ["DELETE", `/pins/${id}`],
   ]) {
     expect((await app.request(`/api${path}`, { method })).status).toBe(401);
   }
@@ -137,6 +167,84 @@ test("nobody can see or open someone else's project", async () => {
   expect((await other.projects()).map((p) => p.id)).not.toContain(theirs);
   expect((await other.send("POST", `/projects/${theirs}/open`)).status).toBe(404);
   expect((await other.send("POST", "/projects/nope/open")).status).toBe(400);
+});
+
+test("the same picture can be pinned twice, with different settings", async () => {
+  const me = await newPainter();
+  const first = await me.pin();
+  expect(first).toEqual({
+    id: expect.any(String),
+    image: { ...APPLE, saved: false },
+    adjust: PLAIN,
+  });
+  const second = await me.pin();
+  const adjust = { brightness: 0, contrast: 200, saturation: 50, hue: -180 };
+  expect((await me.send("PATCH", `/pins/${second.id}`, adjust)).status).toBe(204);
+  expect(await me.pins()).toEqual([first, { ...second, adjust }]);
+});
+
+test("a picture is unused only after your last pin of it, in any project", async () => {
+  await (await newPainter()).pin();
+  const me = await newPainter();
+  const unpin = async (pin: PinnedImage) =>
+    (await (await me.send("DELETE", `/pins/${pin.id}`)).json()).pictureStillUsed;
+  const here = await me.pin();
+  const there = await me.pin(`/projects/${await me.addProject()}/pins`);
+  expect(await unpin(here)).toBe(true);
+  expect(await unpin(there)).toBe(false);
+
+  // All at once: only one of them is the last
+  const pins = await Promise.all(Array.from({ length: 10 }, () => me.pin()));
+  const answers = await Promise.all(pins.map(unpin));
+  expect(answers.filter((stillUsed) => !stillUsed)).toHaveLength(1);
+});
+
+test("nobody can see or change someone else's pins", async () => {
+  const owner = await newPainter();
+  const pin = await owner.pin();
+  const other = await newPainter();
+  for (const [method, path, body] of [
+    ["GET", `/projects/${owner.projectId}/pins`],
+    ["POST", `/projects/${owner.projectId}/pins`, APPLE],
+    ["PATCH", `/pins/${pin.id}`, { ...PLAIN, hue: 90 }],
+    ["DELETE", `/pins/${pin.id}`],
+  ] as const) {
+    expect((await other.send(method, path, body)).status).toBe(404);
+  }
+  expect(await owner.pins()).toEqual([pin]);
+});
+
+test("bad requests are refused", async () => {
+  const me = await newPainter();
+  const pin = await me.pin();
+  for (const [method, path, body] of [
+    ["GET", "/projects/nope/pins"],
+    ["DELETE", "/pins/1"],
+    ["PATCH", `/pins/${pin.id}`],
+    ["PATCH", `/pins/${pin.id}`, { ...PLAIN, brightness: 201 }],
+    ["PATCH", `/pins/${pin.id}`, { ...PLAIN, hue: -181 }],
+    ["POST", `/projects/${me.projectId}/pins`, { ...APPLE, source: "Elsewhere" }],
+    ["POST", `/projects/${me.projectId}/pins`, { ...APPLE, page_url: "javascript:alert(1)" }],
+  ] as const) {
+    expect((await me.send(method, path, body)).status).toBe(400);
+  }
+  expect(await me.pins()).toEqual([pin]);
+});
+
+test("pinning tells Unsplash, and never sends our key anywhere else", async () => {
+  const me = await newPainter();
+  const pinWith = async (download_location: string) =>
+    (await me.send("POST", `/projects/${me.projectId}/pins`, { ...APPLE, download_location })).status;
+  expect(await pinWith(PING)).toBe(201);
+  expect(callsTo("/download")).toHaveLength(1);
+  for (const address of [
+    "https://evil.example/photos/abc/download",
+    "https://api.unsplash.com.evil.example/photos/abc/download",
+    "https://api.unsplash.com@evil.example/photos/abc/download",
+  ]) {
+    expect(await pinWith(address)).toBe(400);
+  }
+  expect(callsTo("/download")).toHaveLength(1);
 });
 
 test("searches are remembered for 24 hours, but not Unsplash's random photos", async () => {
