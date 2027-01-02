@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n page,api vite \"tsx watch --env-file=.env server/index.ts\"",
+    "dev": "npm run db:up && npm run db:migrate && concurrently -k -n page,api vite \"tsx watch --env-file=.env server/index.ts\"",
     "build": "tsc && vite build",
     "db:up": "docker compose up --detach --wait",
     "db:down": "docker compose down",
@@ -13,19 +13,22 @@
   "dependencies": {
     "@fontsource/press-start-2p": "^6.0.0",
     "@hono/node-server": "^2.2.0",
+    "better-auth": "^1.7.32",
     "hono": "^5.0.6",
     "idb-keyval": "^6.3.0",
+    "kysely": "^0.29.10",
+    "pg": "^8.23.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "concurrently": "^10.1.0",
     "node-pg-migrate": "^9.0.1",
-    "pg": "^8.23.1",
     "tsx": "^4.23.18",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"

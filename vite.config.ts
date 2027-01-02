@@ -5,9 +5,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Always http://localhost:5173. The browser keeps saved pins separately
-    // for each address (port included), so if this port is busy, stop with a
-    // message rather than moving to another port where the pins seem missing.
+    // Always http://localhost:5173, the address Google sends people back to. If
+    // this port is busy, stop with a message rather than moving to another.
     port: 5173,
     strictPort: true,
     // The API (server/index.ts)

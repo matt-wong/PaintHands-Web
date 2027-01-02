@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import AdjustPopup from "./AdjustPopup";
+import { auth } from "./api";
 import ConnectorLine from "./ConnectorLine";
 import { frameColour } from "./frameColour";
 import {
@@ -31,7 +32,7 @@ import type {
 
 // The whole page: the title, then pinned images above and search below, with a
 // bar between them that can be dragged to resize
-function App() {
+function App({ userName }: { userName: string }) {
   // The person using the page and their projects, loaded when the page opens
   const [user, setUser] = useState<UserRow | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -133,11 +134,10 @@ function App() {
         <h1>PaintHands</h1>
         {user && (
           <ProfileMenu
-            userName={user.name}
+            userName={userName}
             projects={projects}
             onOpenProject={(project) => showProject(project.id)}
-            // Nothing to sign out of yet
-            onSignOut={() => console.log("Sign out")}
+            onSignOut={() => auth.signOut()}
           />
         )}
       </header>

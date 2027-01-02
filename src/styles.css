@@ -135,6 +135,11 @@ html {
   text-align: left;
 }
 
+/* The sign-in button, in the middle of the window */
+.sign-in {
+  margin: auto;
+}
+
 /* The profile button, pushed to the right end of the top bar */
 .profile {
   position: relative;
