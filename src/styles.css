@@ -135,6 +135,17 @@ html {
   text-align: left;
 }
 
+/* The sign-in button, in the middle of the window */
+.sign-in {
+  margin: auto;
+}
+
+/* Something that went wrong, below the top bar */
+.notice {
+  margin-bottom: 8px;
+  border-color: #ff7f50;
+}
+
 /* The profile button, pushed to the right end of the top bar */
 .profile {
   position: relative;

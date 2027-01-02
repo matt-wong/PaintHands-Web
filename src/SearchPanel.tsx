@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { api } from "./api";
 import ImagePreview from "./ImagePreview";
 import type { ImageResult, SearchResponse } from "./types";
 
@@ -38,14 +39,12 @@ function SearchPanel({ onPin }: Props) {
   // True while More is waiting for its page
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Asks the server (worker/search.ts) for one page. It calls Unsplash and
+  // Asks the server (server/search.ts) for one page. It calls Unsplash and
   // Pixabay and alternates them; without a search term it sends random images.
   async function fetchPage(text: string | undefined, page: number) {
     const params = new URLSearchParams({ page: String(page) });
     if (text) params.set("q", text);
-    const res = await fetch(`/api/search?${params}`);
-    if (!res.ok) throw new Error(`the server returned ${res.status}`);
-    return (await res.json()) as SearchResponse;
+    return api<SearchResponse>(`/search?${params}`);
   }
 
   // A new search (or Random): replaces the results with the first page

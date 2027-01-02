@@ -3,8 +3,8 @@ import { createStore, del, get, set } from "idb-keyval";
 import { newId } from "./storage";
 import type { ImageResult } from "./types";
 
-// Some pinned pictures are saved in the browser's database (IndexedDB), which
-// has far more room than the storage the pin list uses. Each picture is saved
+// Some pinned pictures are saved in the browser's database (IndexedDB), so for
+// now they only show in the browser that pinned them. Each picture is saved
 // under its image id. Saved are:
 // - pasted images, which have no web address at all
 // - Pixabay images. The addresses Pixabay gives out stop working after about a
