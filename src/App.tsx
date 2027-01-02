@@ -16,25 +16,18 @@ import SplitView from "./SplitView";
 import {
   addPin,
   deletePin,
-  getCurrentUser,
   listPins,
   listProjects,
   openProject,
+  saveAdjusts,
   updatePinAdjust,
 } from "./storage";
-import type {
-  Adjustments,
-  ImageResult,
-  PinnedImage,
-  Project,
-  UserRow,
-} from "./types";
+import type { Adjustments, ImageResult, PinnedImage, Project } from "./types";
 
 // The whole page: the title, then pinned images above and search below, with a
 // bar between them that can be dragged to resize
 function App({ userName }: { userName: string }) {
-  // The person using the page and their projects, loaded when the page opens
-  const [user, setUser] = useState<UserRow | null>(null);
+  // The person's projects, loaded when the page opens
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   // The open project's pinned images
@@ -43,6 +36,13 @@ function App({ userName }: { userName: string }) {
   // The open project, for code that finishes after waiting (pinning, say), to
   // check the same project is still open
   const projectIdRef = useRef<string | null>(null);
+
+  // Something that went wrong, shown until it's clicked
+  const [notice, setNotice] = useState("");
+  function showError(what: string, err: unknown) {
+    const reason = err instanceof Error ? err.message : err;
+    setNotice(`Couldn't ${what} (${reason}). Try reloading the page.`);
+  }
 
   // The pin whose settings are open in the popup, if any
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -54,21 +54,28 @@ function App({ userName }: { userName: string }) {
     setProjectId(id);
     setSelectedId(null);
     setPins([]);
-    openProject(id);
-    const loaded = await listPins(id);
-    if (projectIdRef.current === id) setPins(loaded);
+    try {
+      // Settings still waiting would otherwise load as they were before
+      await saveAdjusts();
+      const [loaded] = await Promise.all([listPins(id), openProject(id)]);
+      if (projectIdRef.current === id) setPins(loaded);
+    } catch (err) {
+      showError("load the pins", err);
+    }
   }
 
-  // On opening the page, load the person, their projects, and the project
-  // they had open last
+  // On opening the page, load the person's projects, and the project they had
+  // open last
   useEffect(() => {
-    (async () => {
-      const current = await getCurrentUser();
-      const theirProjects = await listProjects(current.id);
-      setUser(current);
-      setProjects(theirProjects);
-      showProject(theirProjects[0].id);
-    })();
+    listProjects()
+      .then((theirProjects) => {
+        setProjects(theirProjects);
+        showProject(theirProjects[0].id);
+      })
+      .catch((err) => showError("load your projects", err));
+    // Save settings still waiting if the page closes
+    window.addEventListener("pagehide", saveAdjusts);
+    return () => window.removeEventListener("pagehide", saveAdjusts);
   }, []);
 
   // Adds a new pin for a search result. Pinning the same image again adds
@@ -76,23 +83,34 @@ function App({ userName }: { userName: string }) {
   // downloaded and saved first (see imageStore.ts), so it appears a moment
   // after the click.
   async function pin(result: ImageResult) {
-    if (!user || !projectId) return;
+    if (!projectId) return;
     const image = await prepareToPin(result);
-    const added = await addPin(user.id, projectId, image);
-    // Only show it if its project is still the one open
-    if (projectIdRef.current === projectId) {
-      setPins((current) => [...current, added]);
+    try {
+      const added = await addPin(projectId, image);
+      // Only show it if its project is still the one open
+      if (projectIdRef.current === projectId) {
+        setPins((current) => [...current, added]);
+      }
+    } catch (err) {
+      showError("pin that", err);
     }
   }
 
   // Removes one pin (by the pin's own id, so other copies stay)
   async function unpin(pinId: string) {
+    const removed = pins.find((p) => p.id === pinId)!;
     setPins((current) => current.filter((p) => p.id !== pinId));
     if (pinId === selectedId) setSelectedId(null);
-    // A saved picture (pasted or Pixabay) is deleted too, once no pin shows it
-    const removedImage = await deletePin(pinId);
-    if (removedImage && hasSavedCopy(removedImage)) {
-      deleteSavedCopy(removedImage.id);
+    try {
+      await saveAdjusts();
+      const stillUsed = await deletePin(pinId);
+      // A saved picture (pasted or Pixabay) is deleted too, once no pin shows it
+      if (!stillUsed && hasSavedCopy(removed.image)) deleteSavedCopy(removed.image.id);
+    } catch (err) {
+      showError("unpin that", err);
+      if (projectIdRef.current === projectId) {
+        setPins((current) => [...current, removed]);
+      }
     }
   }
 
@@ -116,31 +134,45 @@ function App({ userName }: { userName: string }) {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-    // Set up again when the person or project changes, so pasting pins to
-    // the project that's open
-  }, [user, projectId]);
+    // Set up again when the project changes, so pasting pins to the one
+    // that's open
+  }, [projectId]);
 
   // Changes one pin's settings (from the popup's sliders)
   function updateAdjust(pinId: string, adjust: Adjustments) {
     setPins((current) =>
       current.map((p) => (p.id === pinId ? { ...p, adjust } : p)),
     );
-    updatePinAdjust(pinId, adjust);
+    updatePinAdjust(pinId, adjust, (err) => showError("save the settings", err));
+  }
+
+  async function signOut() {
+    try {
+      await saveAdjusts();
+      await auth.signOut({ fetchOptions: { throw: true } });
+    } catch (err) {
+      showError("sign out", err);
+    }
   }
 
   return (
     <main className="container">
       <header className="topbar">
         <h1>PaintHands</h1>
-        {user && (
-          <ProfileMenu
-            userName={userName}
-            projects={projects}
-            onOpenProject={(project) => showProject(project.id)}
-            onSignOut={() => auth.signOut()}
-          />
-        )}
+        <ProfileMenu
+          userName={userName}
+          projects={projects}
+          onOpenProject={(project) => showProject(project.id)}
+          onSignOut={signOut}
+        />
       </header>
+      <div role="alert">
+        {notice && (
+          <button type="button" className="notice" onClick={() => setNotice("")}>
+            {notice} ×
+          </button>
+        )}
+      </div>
       <SplitView
         top={
           <PinnedImages

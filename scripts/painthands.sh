@@ -2,8 +2,7 @@
 # Starts PaintHands at http://localhost:5173 and opens it in your browser.
 # Works from any folder: type `painthands` in a terminal. Press Ctrl+C to stop.
 #
-# Pinned images are saved in the browser, which keeps them separately for each
-# address. This always uses the same address, so they're there every time.
+# Docker Desktop has to be running, as the database runs in it.
 
 URL="http://localhost:5173"
 
