@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "npm run db:up && npm run db:migrate && concurrently -k -n page,api vite \"tsx watch --env-file=.env server/index.ts\"",
     "build": "tsc && vite build",
+    "test": "npm run db:up && vitest run",
     "db:up": "docker compose up --detach --wait",
     "db:down": "docker compose down",
     "db:migrate": "node --env-file=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -d MIGRATION_DATABASE_URL -m db/migrations"
@@ -19,7 +20,8 @@
     "kysely": "^0.29.10",
     "pg": "^8.23.1",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -31,6 +33,7 @@
     "node-pg-migrate": "^9.0.1",
     "tsx": "^4.23.18",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
   }
 }
